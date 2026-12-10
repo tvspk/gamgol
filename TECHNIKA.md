@@ -123,4 +123,6 @@ Karta „Continue“ (`cont` v `home()`, styly `.contcard`) se sestavuje, ale ne
 - APK 2.11 (versionCode 22), 27. 11. 2026: kontrola všech 699 hooků `mnemo_zvuk` (kap. 1–14, tři nezávislí kontroloři): opraveno 21 hooků (12 v balíčcích z projektu, 9 v doplňcích), vyslov_hangul 0581 (지겁) a výslovnost d1113 (intchŏnese). Další versionCode = 23.
 - APK 2.12 (versionCode 23), 27. 11. 2026: v Mnemo Hooks se mnemotechnika jmenuje „Hook“ (štítek karty, úvod sekce, lístek kapitoly), ne „háček“ (přání uživatele).
 - APK 2.13 (versionCode 24), 10. 12. 2026: synchronizace porovnává stav nezávisle na pořadí klíčů a jen kolem sloučení
-  (převzato z Moonlight Martu 1.27): žádné zbytečné překreslení úvodní obrazovky. Další versionCode = 25.
+  (převzato z Moonlight Martu 1.27): žádné zbytečné překreslení úvodní obrazovky.
+- APK 2.14 (versionCode 25), 10. 12. 2026: měsíc předtím, než je token synchronizace rok starý, upozornění v okně Sync,
+  ⚠ na tlačítku a „Enter a new token“ (`SY.tokenAt`; starší nastavení se počítá od 17. 11. 2026). Další versionCode = 26.

@@ -278,6 +278,13 @@ async def main():
         await E(A, '__sync.home()'); ok('board button warns', '⚠' in await E(A, "document.getElementById('sylink').textContent"))
         G.tokens.add(TOK[0] + 'z'); await open_sync(A); await A.click('#sy-tok-btn'); await A.fill('#sy-tok', TOK[0] + 'z'); await A.click('#sy-go')
         await wait(A, "__sync.SY.token.endsWith('z')&&!__sync.SY.lastError", timeout=10000); ok('new token works', True)
+        # a token lasts at most a year: a month before, a warning and "Enter a new token"; a new token clears it
+        await E(A, "__sync.SY.tokenAt=Date.now()-340*86400000"); await open_sync(A)
+        ok('old token: warning + new-token button', 'almost a year old' in await A.inner_text('#sy-st') and await E(A, "!document.getElementById('sy-tok-btn').hidden"))
+        await E(A, '__sync.home()'); ok('old token: board button warns', '⚠' in await E(A, "document.getElementById('sylink').textContent"))
+        G.tokens.add(TOK[0] + 'y'); await open_sync(A); await A.click('#sy-tok-btn'); await A.fill('#sy-tok', TOK[0] + 'y'); await A.click('#sy-go')
+        await wait(A, "__sync.SY.token.endsWith('y')&&__sync.SY.tokenAt>Date.now()-60000", timeout=10000); await open_sync(A)
+        ok('new token: warning gone', 'almost a year old' not in await A.inner_text('#sy-st') and await E(A, "document.getElementById('sy-tok-btn').hidden"))
 
         # damaged data from another device: the rest syncs
         bad = G.sha(); G.blobs[bad] = b'\x00' * 40; t = G.sha(); G.trees[t] = [{'path': 'state', 'type': 'blob', 'sha': bad, 'mode': '100644'}]
