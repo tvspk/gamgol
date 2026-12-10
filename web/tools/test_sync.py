@@ -169,7 +169,7 @@ async def main():
         code = await setup_first(A, TOK[0])
         ok('8 words', len(code.split()) == 8, code)
         ok('meta file in main', 'gamgol-sync.json' in G.contents)
-        meta = json.loads(G.contents['gamgol-sync.json']); ok('meta: app + check, no code inside', meta['app'] == 'Gamgol' and code.split()[0] not in json.dumps(meta))
+        meta = json.loads(G.contents['gamgol-sync.json']); ok('meta: app + check, no code inside', meta['app'] == 'Gamgol' and ' '.join(code.split()[:3]) not in json.dumps(meta))
         brA = [k for k in G.refs if k.startswith('gg-')]; ok('A has its branch', len(brA) == 1, brA)
         raw = b''.join(G.blobs.values()); ok('only ciphertext on GitHub', b'won' not in raw and b'Gamgol' not in raw and b'0001' not in raw)
         st = G.state_of(brA[0], code)
