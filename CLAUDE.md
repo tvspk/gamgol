@@ -45,7 +45,8 @@ Uživateli odpovídej **česky**. Uživatel není programátor: kroky na GitHubu
   kamera, potřebuje ffmpeg), obě proti `index.html`. Nikdy netestuj proti skutečnému GitHubu.
 
 ## Testy hry
-`sh web/build.sh && for t in t1 t2 t3 tc; do python3 web/tools/$t.py; done` (Playwright).
+`sh web/build.sh && for t in t1 t2 t3 tc; do python3 web/tools/$t.py; done` (Playwright; každý skončí chybou, když něco nesedí,
+workflow je spouští před stavbou APK). Testy přepisují snímky v `shots/`: necommitovat je (`git checkout -- shots`, nové smazat).
 
 ## Pravidla obsahu (dodržovat při úpravách)
 
