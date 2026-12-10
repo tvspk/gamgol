@@ -90,4 +90,7 @@ async def main():
         await click('[data-case="c1a"]'); await click('#exit'); assert await has('.qc'); await click('#exit'); assert await has('.cork'); print('leave ok')
         print('OVERFLOW',over); print('ERRS',errs)
         await b.close()
-asyncio.run(main())
+        # pass / fail (GitHub workflow): asserts above, and no sideways overflow or script errors
+        print('T2 PASSED' if not over and not errs else 'T2 FAILED')
+        return not over and not errs
+sys.exit(0 if asyncio.run(main()) else 1)

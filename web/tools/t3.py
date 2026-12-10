@@ -1,4 +1,7 @@
-import asyncio, json
+import asyncio, builtins, json, sys
+OUT = []
+def print(*a, **k):                     # keeps what the test prints, for the pass / fail check at the end
+    OUT.append(' '.join(str(x) for x in a)); builtins.print(*a, **k)
 from playwright.async_api import async_playwright
 MOCK='''window.__db={}; window.__writes=0; window.claude={use:(n)=>new Promise(r=>setTimeout(()=>r(n==='user'?{id:async()=>'u_test'}:n==='db'?{doc:(p)=>({get:async()=>{await new Promise(r=>setTimeout(r,DELAY));const d=window.__seed; return {exists:!!d,data:()=>Object.freeze(d)}},set:async(d)=>{window.__writes++;window.__db[p]=JSON.parse(JSON.stringify(d))}})}:null),50))};'''
 async def main():
@@ -67,4 +70,14 @@ async def main():
         await pg.screenshot(path='shots/desk_fb.png')
         await pg.evaluate('document.querySelector("#kbt").click()'); 
         print('errs',errs); await b.close()
+# pass / fail (the GitHub workflow runs this before the APK is built): these lines must have been printed
+WANT = ['case2 unlocked = True', 'osk on after reload = True', "'overflow': 0", 'typed via OSK: 지내세요',
+        'enter submitted, stamp ok = True | osk hidden after answer = True', 'next typed task: osk still on = True',
+        "mixed: ['마을 사람들한테 물어볼까 해용', '마을 사람들한테 물어볼까 해요', '마을 사람들한테 물어볼까 해ㅇ', '마을 사람들한테 물어볼까 해요']",
+        'mixed answer judged ok = True', 'after ₩0 | store won 0', 'fresh: osk hidden = True | toggle present = True',
+        'enter while composing submitted = False', 'enter after composition submitted = True']
 asyncio.run(main())
+text = '\n'.join(OUT)
+miss = [w for w in WANT if w not in text] + ([] if text.count('errs []') == 2 else ['script errors'])
+print('T3 PASSED' if not miss else 'T3 FAILED: ' + '; '.join(miss))
+sys.exit(1 if miss else 0)

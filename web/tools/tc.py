@@ -27,5 +27,10 @@ async def main():
             st=await pg.evaluate('JSON.stringify([__game.cstat(__game.C.chapters[0]),__game.S.att.cnt])')
             await pg.screenshot(path=f'/tmp/claude-0/-home-claude/bdb6135f-a80b-55f6-a7bb-4c534dbf2d0e/scratchpad/fc_{w}_home.png')
             print(w,'buttons',n,'|',info,'|',st,'| overflow',ov,'| errs',errs)
+            # pass / fail (GitHub workflow): no sideways overflow, no script errors, the hidden Card index has no live buttons
+            if ov or errs or n: bad.append(f'{w}px: buttons {n}, overflow {ov}, errs {errs}')
         await b.close()
-asyncio.run(main())
+        print('TC PASSED' if not bad else 'TC FAILED: ' + '; '.join(bad))
+        return not bad
+bad=[]
+sys.exit(0 if asyncio.run(main()) else 1)

@@ -39,4 +39,13 @@ async def main():
             for l in r['vf']: print(l)
         print('ERRS', errs)
         await b.close()
-asyncio.run(main())
+        # pass / fail (the GitHub workflow runs this before the APK is built)
+        errs = [e for e in errs if 'ERR_TUNNEL' not in e and 'Failed to load resource' not in e]   # fonts without network
+        judged = [json.loads(l.split(' => ', 1)[1]).get('ok') for l in r['j']]
+        fails = (['bad content: ' + str(len(r['bad']))] if r['bad'] else []) + [f'keyboard {k} -> {v}' for k, v in r['k'].items() if k != v]
+        if r['bs'] != ['닭', '달', '다', 'ㄷ', '', ''] or r['bs2'] != ['달', '다', 'ㄷ', '']: fails.append('backspace')
+        if judged != [True, True, True, False, False, False, False, False]: fails.append(f'answer judging {judged}')
+        if errs: fails.append('script errors')
+        print('T1 PASSED' if not fails else 'T1 FAILED: ' + '; '.join(fails))
+        return not fails
+sys.exit(0 if asyncio.run(main()) else 1)
