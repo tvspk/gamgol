@@ -193,7 +193,7 @@ async def main():
 
         # concurrent: A earns 1000; B earns 500 and spends 3000; both rate the same Mnemo card, B later; skill answers on both
         await E(A, f"(()=>{{const S=__game.S;S.won+=1000;S.mh.c['0001:r']=[200,5,250,3,0];S.skills[{json.dumps(sk0)}].r+=1;S.n+=1;{SAVE}}})()")
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(2.5)   # GitHub's clock (skew) is known to about a second: changes closer than that may go either way
         await E(B, f"""(()=>{{const S=__game.S;S.won+=500;S.won-=3000;S.mh.c['0001:r']=[150,1,230,0,1];S.skills[{json.dumps(sk0)}].w+=1;S.n+=1;
           S.cards={{[{json.dumps(ch0)}]:{{b:{{[{json.dumps(card0)}]:2}},t:{{[{json.dumps(card0)}]:1}},r:1}}}};{SAVE}}})()""")
         for p in (A, B, A): ok(f'{p.name}: sync ok', await sync(p))

@@ -208,14 +208,17 @@ function syMerge(present, got) { const c = SY, adopt = !c.joined && c.join === "
   return { O }; }
 /* the progress and the sync state are written together (else a counter could be counted twice) */
 function syPersist() { try { if (store.state === "on" && store.ref) { store.ref.set(JSON.parse(JSON.stringify(S))); } } catch (e) {} sySave(); }
-const syFingerprint = () => JSON.stringify([syCount(), sySets()]);
+/* key order must not matter (a merge can rebuild objects in another order: same progress, other string); from Moonlight Mart 1.27 */
+const syCanon = v => Array.isArray(v) ? "[" + v.map(syCanon).join(",") + "]" : syObj(v) ? "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + syCanon(v[k])).join(",") + "}" : JSON.stringify(v);
+const syFingerprint = () => syCanon([syCount(), sySets()]);
+const syAll = () => syFingerprint() + syCanon([...syItems()].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 
 /* ---------- one sync ---------- */
 /* quick (on leaving the app): upload only, no downloads from the other devices (they come at the next sync), and when this
    device has uploaded before, not even the branch list: as few requests as possible before Android stops the app */
 async function syNow(manual, quick) { if (!syOn()) return false; if (syBusy) { if (quick) syAgain = true; return false; } syBusy = true; syAgain = false; const c = SY, P = "/repos/" + c.repo; c.lastAttempt = Date.now(); sySave(); syRefresh();
   let ok = false, damaged = false, res = null, before = "";
-  try { before = syFingerprint() + JSON.stringify([...syItems()]);
+  try {
     const short = quick && !manual && !!c.upHash, refs = short ? [] : await gh(c.token, "GET", P + "/git/matching-refs/heads/gg-"), present = new Set(short ? Object.keys(c.dev) : []), got = {}; let own = short ? "kept" : null;
     for (const ref of Array.isArray(refs) ? refs : []) { const br = String(ref.ref || "").replace(/^refs\/heads\//, ""), cs = ref.object && ref.object.sha;
       if (!SY_RE_BR.test(br) || !SY_SHA.test(cs || "")) continue;
@@ -228,7 +231,8 @@ async function syNow(manual, quick) { if (!syOn()) return false; if (syBusy) { i
         if (!d || d.app !== SY_APP || d.v !== 1) throw new Error("shape"); got[br] = { d, cs }; }
       catch (e) { if (e instanceof SyErr) throw e; console.warn("sync: unreadable", br, e); damaged = true; } }
     if (c !== SY) return false;
-    res = syMerge(present, got); syPersist(); syFp = syFingerprint();
+    /* compared only around the merge: answers given while downloading are this device's own, not news from the others */
+    before = syAll(); res = syMerge(present, got); res.got = before !== syAll(); syPersist(); syFp = syFingerprint();
     const it = {}; for (const k in c.it) { const [s, at] = c.it[k]; if (at > 0) it[k] = [JSON.parse(s), at]; }
     const body = JSON.stringify({ app: SY_APP, v: 1, own: res.O, sets: sySets(), it }), hs = syHash(body);
     if (hs !== c.upHash || !own) {
@@ -242,7 +246,7 @@ async function syNow(manual, quick) { if (!syOn()) return false; if (syBusy) { i
     c.joined = true; delete c.join; c.lastSync = Date.now(); c.lastError = damaged ? "damaged" : null; ok = true; }
   catch (e) { console.warn("sync failed", e); c.lastError = e instanceof SyErr ? (e.kind === "http" && e.status ? "http:" + e.status : e.kind) : "other"; }
   finally { syBusy = false; if (SY === c) sySave(); if (syAgain) { syAgain = false; if (document.hidden) setTimeout(() => syNow(false, true), 0); } }
-  if (res && before !== syFingerprint() + JSON.stringify([...syItems()])) syShow();
+  if (res && res.got) syShow();
   syRefresh(manual ? (ok ? (damaged ? SYT.e.damaged : SYT.done) : "") : "");
   return ok; }
 /* after a merge: repaint the board, but never in the middle of a round (the budget in the header is updated quietly) */
