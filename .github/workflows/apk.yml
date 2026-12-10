@@ -38,6 +38,20 @@ jobs:
           sh web/build.sh
           python3 -I web/tools/build_site.py --check
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test tools (Playwright with Chromium)
+        run: |
+          python3 -m pip install -q playwright==1.63.0 cryptography
+          python3 -m playwright install --with-deps chromium
+
+      - name: Tests (game, sync between devices)
+        run: |
+          for t in t1 t2 t3 tc; do python3 -u web/tools/$t.py; done
+          python3 -u web/tools/test_sync.py
+
       - name: Build the APK
         env:
           KS_B64: ${{ secrets.GAMGOL_KEYSTORE }}
