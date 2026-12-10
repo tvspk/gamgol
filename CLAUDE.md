@@ -16,7 +16,8 @@ Uživateli odpovídej **česky**. Uživatel není programátor: kroky na GitHubu
   Android `android/`.
 - `sh web/build.sh` → `web/gamgol.html` (stránka pro artefakt na claude.ai) a `web/test.html` (testy).
 - `python3 -I web/tools/build_site.py` → `index.html`, `sw.js`, `manifest.webmanifest` (web na GitHub Pages, větev `main`,
-  kořen). **Po každé změně zdrojů je spusť a commitni**, workflow jinak selže (`--check`).
+  kořen). **Po každé změně zdrojů je spusť a commitni**, workflow jinak selže (`--check`). Obě sestavení spouští sám hook
+  `.claude/hooks/build.sh` po každé odpovědi.
 - **Nové APK:** zvyš `android/verze.txt` („versionCode versionName“, versionCode vždy +1), push do `main` → GitHub
   Actions sestaví APK, ověří certifikát a vydá `v<versionName>` se souborem `gamgol.apk`. Aplikace pak sama nabídne
   novou verzi (jednou za 20 h `releases/latest`). Místně: `sh android/build.sh` (potřebuje klíč v `android/gamgol.jks`
@@ -58,12 +59,9 @@ Uživateli odpovídej **česky**. Uživatel není programátor: kroky na GitHubu
 - `grp` u slovíček: blízká synonyma se nikdy nesmí objevit jako vzájemné špatné možnosti.
 - Časování sloves je předgenerované a zkontrolované ručně. Nikdy ho neodhaduj podle pravopisu.
 - Jazykový obsah prošel korekturou, ale ne rodilým mluvčím.
-- Po každé změně obsahu spusť `audio_list.py` a `record.py`, aby nové věty dostaly zvuk.
+- Po každé změně obsahu spusť `python3 web/tools/audio_list.py` a `python3 web/tools/record.py`, aby nové věty dostaly zvuk.
 - **Card index** (kartičky `startCards`) je od 2.7 **skrytý** (uživatel, 17. 11. 2026): kartičky jsou jen Mnemo Hooks. Kód i uložený postup `S.cards` zůstaly (synchronizují se dál), nevracet bez dohody.
 - Karta „Continue“ na úvodní obrazovce je **záměrně vyřazená** (uživatel, 23. 10. 2026). Kód `cont` v `home()` a styly `.contcard` zůstaly, nevracet ji.
-
----
-
 
 ## Zvuk
 Podrobnosti (hlasy, nahrávání, balíky, historie verzí) v `TECHNIKA.md`. Hlasy Supertonic 3 F1/M1, rychlost 0.92
