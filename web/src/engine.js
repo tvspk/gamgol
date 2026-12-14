@@ -609,6 +609,19 @@ function tileBoard(box, isDone) {
   return chosen;
 }
 /* ask(q, box, opts, done): opts {pay, quiet}. done({ok}) fires after the player taps Continue. */
+/* answer sounds as in Moonlight Mart (owner's wish, Dec 2026): right = short high beep, wrong = low buzz. Used in Lost & found. */
+let sfxCtx = null;
+function sfx(ok) {
+  try {
+    sfxCtx = sfxCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = sfxCtx.currentTime, o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+    o.type = ok ? "square" : "sawtooth"; o.frequency.value = ok ? 1760 : 160;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(ok ? 0.05 : 0.06, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (ok ? 0.12 : 0.3));
+    o.connect(g).connect(sfxCtx.destination); o.start(t); o.stop(t + 0.32);
+  } catch (e) { }
+}
 function ask(q, box, o, done) {
   o = o || {}; window.__game.q = q;
   const letters = "abcde", sk = C.skills[q.skill];
@@ -634,6 +647,7 @@ function ask(q, box, o, done) {
 
   function finish(ok, extra) {
     if (finished) return; finished = true; oskBind(null);
+    if (o.sound) sfx(ok);                                 // Lost & found: a beep for right / a buzz for wrong
     $$("button.opt,button.tile,#go,.match button,#ans", box).forEach(b => b.disabled = true);
     rec(q.skill, ok, q.reopened);
     let pay = 0; if (ok && o.pay) { pay = (o.pay + bonus() + (typedQ && !build ? 300 : 0)) * (o.x2 ? 2 : 1); earn(pay); }
@@ -783,8 +797,11 @@ function vstat(ch) {
 }
 function drawSave() {
   const el = $("#savebar"); if (!el) return;
-  const m = { wait: ["wait", "Fetching your file from the cabinet. The board unlocks when it arrives."], on: ["on", store.local ? "Progress is saved on this device. A transfer code at the bottom moves it to another one." : "Progress is saved to your account and follows you to other devices."], off: ["off", "Not saving: no account storage in this view, so progress lasts for this visit only."] }[store.state];
+  const m = { wait: ["wait", "Fetching your file from the cabinet. The board unlocks when it arrives."], on: ["on", store.local ? "Progress is saved on this device. A transfer code (Your progress, above) moves it to another one." : "Progress is saved to your account and follows you to other devices."], off: ["off", "Not saving: no account storage in this view, so progress lasts for this visit only."] }[store.state];
   el.className = "savebar " + m[0]; el.innerHTML = "<i></i><span>" + m[1] + "</span>";
+  /* the note sits at the very bottom of the board (owner's wish, Dec 2026); only "wait" and "off" also show at the top,
+     where they explain a locked board or progress that will not be kept */
+  const top = $("#savetop"); if (top) { top.hidden = store.state === "on"; top.className = el.className; top.innerHTML = el.innerHTML; }
 }
 const chDone = ch => ch.cases.filter(k => !/optional/i.test(k.kind)).every(k => S.cases[k.id]);   // the optional third file does not hold a chapter open
 function currentCh() {                                    // the chapter you are working on
@@ -856,7 +873,7 @@ function home(scrollTo) {
   const gv = (C.gifts || []).filter(x => (S.gifts || []).includes(x.id));
   setMain(`<div class="top"><div id="tube"></div><div><h1>Gamgol Substation</h1><p>Population 412, one goat with a record, and you: 막내 순경, newest officer, eleven days in from the city.</p></div>
       <div class="window" aria-hidden="true"><div class="sun"></div><div class="moon"></div><div class="hill"></div></div></div>
-    <div class="savebar" id="savebar"></div>
+    <div class="savebar" id="savetop" hidden></div>
     ${attCard()}
     <h2 class="listh">Chapters</h2>${jump}
     ${chapters}
@@ -871,7 +888,8 @@ function home(scrollTo) {
     <details class="shelf"><summary><h2>Evidence shelf</h2><span>${ev.length + gv.length} item${ev.length + gv.length === 1 ? "" : "s"}</span></summary><div class="plank">${ev.length + gv.length ? ev.map(k => `<div class="ev"><b class="ko" lang="ko">${esc(k.tag)}</b>${esc(k.name)}<em>${esc(k.line)}</em></div>`).join("") + gv.map(x => `<div class="ev gift"><b class="ko" lang="ko">${esc(x.ko)}</b>A present for ${esc(x.to)}<em>${esc(x.line)}</em></div>`).join("") : '<div class="ev empty">Empty. Close a file and something will end up here with a label on it.</div>'}</div></details>
     <div class="movebox"><b>Your progress</b><span>${store.state === "on" ? (store.local ? "Saved on this device automatically." : "Saved to your account automatically.") : store.state === "off" ? "This view cannot save on its own, so a transfer code is the way to keep it." : ""} Back it up, or move it to another device (or between the browser and the phone app), with a transfer code.</span>
       <div class="row"><button class="btn alt sm" type="button" id="mvout">Get a transfer code</button><button class="btn alt sm" type="button" id="mvin">Load from a code</button></div></div>
-    <p class="foot">${S.resume ? '<button class="link" id="drop" type="button">Start the half-finished file over</button> · ' : ""}<button class="link" id="reset" type="button">Erase all progress</button></p><p class="foot" style="margin-top:4px">Voice speed: ${VRATE}× <button class="link" id="vrate" type="button">change to ${VRATES[(VRATES.indexOf(VRATE) + 1) % VRATES.length]}×</button>${appVer() ? ` · <span id="appver">Version ${esc(appVer())}</span>` : ""}</p>${Object.keys(AUD).length ? '<p class="foot" style="margin-top:4px">Korean audio is machine-generated with Supertonic 3 by Supertone Inc. (OpenRAIL-M licence), voices F1 and M1.</p>' : ""}`);
+    <p class="foot">${S.resume ? '<button class="link" id="drop" type="button">Start the half-finished file over</button> · ' : ""}<button class="link" id="reset" type="button">Erase all progress</button></p><p class="foot" style="margin-top:4px">Voice speed: ${VRATE}× <button class="link" id="vrate" type="button">change to ${VRATES[(VRATES.indexOf(VRATE) + 1) % VRATES.length]}×</button>${appVer() ? ` · <span id="appver">Version ${esc(appVer())}</span>` : ""}</p>${Object.keys(AUD).length ? '<p class="foot" style="margin-top:4px">Korean audio is machine-generated with Supertonic 3 by Supertone Inc. (OpenRAIL-M licence), voices F1 and M1.</p>' : ""}
+    <div class="savebar" id="savebar"></div>`);
   if ($("#mhall")) $("#mhall").onclick = () => startMnemo(null);
   $("#vrate").onclick = () => { setVRate(VRATES[(VRATES.indexOf(VRATE) + 1) % VRATES.length]); const y = window.scrollY; home(); window.scrollTo(0, y); };
   $("#mvout").onclick = () => backupScreen("out"); $("#mvin").onclick = () => backupScreen("in");
@@ -1229,7 +1247,7 @@ function startVocab(ch) {
     const q = wordQ(ch, idx, type);
     setMain(`<div class="casehead"><h2>Lost &amp; found</h2><span>item ${R.i + 1} of ${round.length}</span></div><p class="narr" style="margin-bottom:10px">${R.i === 0 ? "A shelf of things people left on the bus and have not missed. Each has a tag. The tags are your job. It is not glamorous." : ""}</p><div id="qb"></div>${tags}`);
     R.sceneBox = null;
-    ask(q, $("#qb"), { pay: 500, alwaysWhy: true }, res => { if (res.ok) { const t = V.w[idx] || (V.w[idx] = {}); t[type] = 1; t.n = (t.n || 0) + 1; save(); } R.i++; step(); });
+    ask(q, $("#qb"), { pay: 500, alwaysWhy: true, sound: true }, res => { if (res.ok) { const t = V.w[idx] || (V.w[idx] = {}); t[type] = 1; t.n = (t.n || 0) + 1; save(); } R.i++; step(); });
   };
   step();
 }
