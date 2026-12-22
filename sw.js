@@ -1,6 +1,6 @@
 /* Gamgol Substation on GitHub Pages: network first, offline from the cache. Made by web/tools/build_site.py. */
 /* The apps on tvspk.github.io share one storage: delete only this app's own old caches (gamgol-…). */
-const V = 'gamgol-f936669f3b1c9290', CORE = ['./', 'index.html', 'manifest.webmanifest', 'web/site/icon-192.png', 'web/site/icon-512.png'];
+const V = 'gamgol-3195d479dfffbe88', CORE = ['./', 'index.html', 'manifest.webmanifest', 'web/site/icon-192.png', 'web/site/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('gamgol-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

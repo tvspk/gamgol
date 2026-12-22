@@ -22,6 +22,7 @@ Uživateli odpovídej **česky**. Uživatel není programátor: kroky na GitHubu
   Actions sestaví APK, ověří certifikát a vydá `v<versionName>` se souborem `gamgol.apk`. Aplikace pak sama nabídne
   novou verzi (jednou za 20 h `releases/latest`). Místně: `sh android/build.sh` (potřebuje klíč v `android/gamgol.jks`
   a heslo v `android/KEYSTORE_PASSWORD.txt` nebo `GAMGOL_KS_PASS`; nástroje si stáhne z npm a ověří SHA-256).
+- Záloha Androidu na Google je vypnutá (`allowBackup="false"`, uživatel, 22. 12. 2026): přenášela token a na novém telefonu vznikla druhá kopie téhož zařízení. Nezapínat.
 - Artefakt na claude.ai (možnosti `db` a `user`, postup podle účtu): publikuj `web/gamgol.html` + balíky
   `audio/bundles/*.mp3` jako `audio/<balík>.mp3`. V artefaktu se synchronizace přes GitHub nezapíná.
 
