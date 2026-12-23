@@ -142,6 +142,30 @@ function judge(q, raw, noSpacing) {
 
 /* ---------------- Saved state ---------------- */
 const fresh = () => ({ resume: null, typing: false, v: 1, won: 0, repairs: {}, souvenirs: [], cases: {}, best: {}, skills: {}, reopen: [], n: 0, vocab: {}, osk: false });
+/* A saved state or a pasted transfer code is not trusted: numbers must be numbers, lists lists, and no text may carry HTML.
+   What does not fit is left out. A new field in S: add it here too, or it is dropped at the next start. */
+function cleanState(d) {
+  const isO = v => !!v && typeof v === "object" && !Array.isArray(v), isN = v => typeof v === "number" && isFinite(v), isT = v => typeof v === "string" && v.length <= 400 && !/[<>"`]/.test(v);
+  const num = v => isN(v) ? v : undefined, txt = v => isT(v) ? v : undefined, flag = v => typeof v === "boolean" || isN(v) ? v : undefined;
+  const day = v => typeof v === "string" && /^(\d{4}-\d\d-\d\d)?$/.test(v) ? v : undefined;
+  const list = f => v => Array.isArray(v) ? v.map(f).filter(x => x !== undefined) : undefined;
+  const map = f => v => { if (!isO(v)) return undefined; const o = {}; for (const k of Object.keys(v)) { if (!isT(k) || k === "__proto__") continue; const x = f(v[k], k); if (x !== undefined) o[k] = x; } return o; };
+  const rec = (T, base) => v => { const o = map((x, k) => Object.prototype.hasOwnProperty.call(T, k) ? T[k](x) : undefined)(v); return o && base ? Object.assign(base(), o) : o; };
+  const full = (f, ...need) => v => { const o = f(v); return o && need.every(k => o[k] !== undefined) ? o : undefined; };
+  const srs = v => Array.isArray(v) && v.length === 5 && (isN(v[0]) || (v[0] && day(v[0]))) && v.slice(1).every(isN) ? v : undefined;   // the due day is a date: "2026-12-23"
+  const o = rec({
+    v: num, won: num, n: num, typing: flag, osk: flag, theme: v => v === "dark" || v === "light" ? v : undefined,
+    resume: v => v === null ? null : full(rec({ ch: txt, cs: txt, phase: num, i: num, inj: num, earned: num, stats: map(map(rec({ r: num, w: num }, () => ({ r: 0, w: 0 })))) }), "ch", "cs", "phase", "i")(v),
+    repairs: map(flag), souvenirs: list(txt), gifts: list(txt), cases: map(rec({ closed: flag })), best: map(num),
+    skills: map(rec({ r: num, w: num, s: num, weak: flag }, () => ({ r: 0, w: 0, s: 0, weak: false }))), reopen: list(full(rec({ skill: txt, at: num }), "skill", "at")),
+    vocab: map(rec({ order: list(num), ptr: num, w: map(map(num)) }, () => ({ order: [], ptr: 0, w: {} }))),
+    rv: map(full(rec({ b: num, d: v => v ? day(v) : undefined }), "b", "d")), brief: rec({ day }), openCh: full(rec({ id: txt, done: flag }), "id"),
+    att: rec({ day, cnt: num, last: day, n: num, best: num, leave: num, log: map(v => v === "s" || v === "l" ? v : undefined), hit: list(num), msg: txt }, () => ({ day: "", cnt: 0, last: "", n: 0, best: 0, leave: 0, log: {}, hit: [], msg: "" })),
+    cards: map(rec({ b: map(num), t: map(num), r: num }, () => ({ b: {}, t: {}, r: 0 }))), reads: map(rec({ best: num, at: num }, () => ({ best: 0, at: 0 }))),
+    mh: rec({ c: map(srs) }, () => ({ c: {} })),
+  })(d);
+  return Object.assign(fresh(), o || {});
+}
 let S = fresh();
 let R = { screen: "load" };              // runtime only, never saved
 const store = { state: "wait", ref: null, dirty: false, busy: false, timer: 0 };
@@ -175,13 +199,13 @@ async function boot() {
     store.ref = db.doc("data/users/" + id + "/gamgol");
     let snap;                                              // a passing hiccup must not send the account's progress to the device copy
     try { snap = await store.ref.get(); } catch (e) { if (e && SAVE_FATAL.includes(e.code)) throw e; await new Promise(r => setTimeout(r, 800 + rnd(700))); snap = await store.ref.get(); }
-    if (snap.exists) S = Object.assign(fresh(), JSON.parse(JSON.stringify(snap.data()))); // work on a copy
+    if (snap.exists) S = cleanState(JSON.parse(JSON.stringify(snap.data()))); // work on a copy
     migrate();
     store.state = "on";
   } catch (e) {
     try {                                                  // no account storage (the phone app, or a plain browser): keep it on this device
       const K = "gamgol-save", ls = window.localStorage; ls.setItem(K + "-t", "1"); ls.removeItem(K + "-t");
-      const raw = ls.getItem(K); if (raw) S = Object.assign(fresh(), JSON.parse(raw));
+      const raw = ls.getItem(K); if (raw) S = cleanState(JSON.parse(raw));
       migrate();
       store.ref = { set: async d => ls.setItem(K, JSON.stringify(d)) }; store.local = true; store.state = "on";
     } catch (e2) { store.state = "off"; }
@@ -932,6 +956,7 @@ async function readCode(code) {
   try { let bytes = unb64u(m[2]); if (m[1] === "1") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw")); d = JSON.parse(new TextDecoder().decode(bytes)); }
   catch (e) { throw new Error("The code is incomplete or damaged. Copy it again, all of it, from GG to the very end."); }
   if (!d || d.app !== "gamgol" || !d.s || typeof d.s !== "object") throw new Error("The code opened, but it is not Gamgol progress.");
+  d.s = cleanState(d.s); d.at = typeof d.at === "string" ? d.at : "";
   return d;
 }
 function progressLine(st, at) {
@@ -960,7 +985,7 @@ async function backupScreen(mode) {
       const d = await readCode($("#code").value);
       res.innerHTML = `<div class="notice soft"><b>Code is fine.</b> It contains: ${esc(progressLine(d.s, d.at))}.<br>On this device now: ${esc(progressLine(S))}.<br>Loading it <b>replaces</b> the progress on this device.</div>
         <div class="row" style="margin-top:10px"><button class="btn red" id="load" type="button">Replace my progress with this code</button></div>`;
-      $("#load").onclick = () => { syReset("load"); S = Object.assign(fresh(), d.s); delete S.resume; migrate(); save(); flush && flush(); drawHeader(); R = { screen: "home" }; home();
+      $("#load").onclick = () => { syReset("load"); S = cleanState(d.s); delete S.resume; migrate(); save(); flush && flush(); drawHeader(); R = { screen: "home" }; home();
         const el = $("#savebar"); if (el) { el.className = "savebar on"; el.innerHTML = "<i></i><span>Progress loaded from the transfer code" + (store.state === "on" ? " and saved to your account." : ".") + "</span>"; } };
     } catch (e) { res.innerHTML = `<div class="notice soft">${esc(e && e.message && e.message.length < 160 ? e.message : "The code could not be read. Check that you copied all of it, from GG to the very end.")}</div>`; }
   };
@@ -1373,7 +1398,7 @@ function readEnd(ch, idx, first) {
 
 window.__appBack = () => { if (R.screen === "home" || R.screen === "load") return false; leave(); return true; };   // the phone's back button: to the board first, then out
 /* ---------------- Start ---------------- */
-window.__game = { startMnemo, mnRate, mnQueue, mnParticle, MN, startCase, startCards, audioList, audioKey, sayAll, AUD, speedCalls, readList, readCol, ask, makeCode, readCode, backupScreen, startBrief, dueSkills, schedule, openCh, currentCh, setOpen, deck, cstat, stampDay, att, buildTiles, reorderOK, wordUnits, lookalikes, get S() { return S; }, set S(v) { S = v; }, judge, expand, genForm, genVocab, genColloc, genSpeed, headForms, wordTypes, C, home, drawHeader, store };
+window.__game = { cleanState, startMnemo, mnRate, mnQueue, mnParticle, MN, startCase, startCards, audioList, audioKey, sayAll, AUD, speedCalls, readList, readCol, ask, makeCode, readCode, backupScreen, startBrief, dueSkills, schedule, openCh, currentCh, setOpen, deck, cstat, stampDay, att, buildTiles, reorderOK, wordUnits, lookalikes, get S() { return S; }, set S(v) { S = v; }, judge, expand, genForm, genVocab, genColloc, genSpeed, headForms, wordTypes, C, home, drawHeader, store };
 oskInit();
 try { findVoice(); speechSynthesis.onvoiceschanged = findVoice; } catch (e) {}
 boot();

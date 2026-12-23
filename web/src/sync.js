@@ -63,7 +63,9 @@ const syLocal = () => !!(window.GG_LOCAL && store.local);
 
 function syLoad() { try { const c = JSON.parse(localStorage.getItem(SY_KEY));
   if (c && SY_RE_REPO.test(c.repo || "") && SY_RE_BR.test(c.branch || "") && typeof c.token === "string" && typeof c.code === "string") {
-    for (const k of ["seen", "dev", "it"]) if (!c[k] || typeof c[k] !== "object" || Array.isArray(c[k])) c[k] = {}; if (!(c.tokenAt > 0)) c.tokenAt = SY_TOKEN_SINCE; return c; } } catch (e) {} return null; }
+    for (const k of ["seen", "dev", "it"]) if (!c[k] || typeof c[k] !== "object" || Array.isArray(c[k])) c[k] = {}; if (!(c.tokenAt > 0)) c.tokenAt = SY_TOKEN_SINCE;
+    if (!c.cards) { c.seen = {}; c.cards = 1; }   // up to 2.16 the Mnemo cards of the other devices were refused: read every device once more
+    return c; } } catch (e) {} return null; }
 function sySave() { try { if (SY) localStorage.setItem(SY_KEY, JSON.stringify(SY)); else localStorage.removeItem(SY_KEY); } catch (e) {} }
 function syOn() { return !!(SY && syKey); }
 const syEnc = s => new TextEncoder().encode(s);
@@ -170,7 +172,7 @@ function syNorm(k, v) { const p = k.slice(0, 2), id = k.slice(2); if (!id || id.
   const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
   if (p === "k:") return Array.isArray(v) && v.length === 3 && int(v[0], 0, 1e5) && (v[1] === 0 || v[1] === 1) && int(v[2], -1, 1e9) ? v : undefined;
   if (p === "v:") return syObj(v) && int(v.b, 0, 20) && typeof v.d === "string" && SY_DAY.test(v.d) ? { b: v.b, d: v.d } : undefined;
-  if (p === "m:") return Array.isArray(v) && v.length === 5 && v.every(x => typeof x === "number" && isFinite(x)) ? v : undefined;
+  if (p === "m:") return Array.isArray(v) && v.length === 5 && v.every((x, i) => (!i && typeof x === "string" && SY_DAY.test(x)) || (typeof x === "number" && isFinite(x))) ? v : undefined;   // [due day "2026-12-23", …]
   if (p === "c:") { const ch = id.split("|")[0]; return chById(ch) && Array.isArray(v) && v.length === 2 && int(v[0], 0, 2) && int(v[1], -9, 1e6) ? v : undefined; }
   if (k === "g:r") { if (!syObj(v) || !syCaseIds().has(v.cs) || !chById(v.ch) || JSON.stringify(v).length > 20000) return undefined; return v; }
   if (k === "g:o") return syObj(v) && typeof v.id === "string" && (v.id === "" || chById(v.id)) ? { id: v.id, done: !!v.done } : undefined;
@@ -375,7 +377,7 @@ async function syJoin() { const p = syPend; let others = 0;
     $("#sy-adopt").onclick = () => syStart("adopt"); $("#sy-add").onclick = () => syStart("add"); $("#sy-cancel").onclick = () => syScreen(); return; }
   syStart("adopt"); }
 async function syStart(mode) { const p = syPend;
-  SY = { repo: p.repo, branch: syNewBranch(), token: p.token, code: p.code, join: mode, joined: false, seen: {}, dev: {}, it: {}, lastSync: 0, lastAttempt: 0, lastError: null, skew: 0, tokenAt: Date.now() };
+  SY = { repo: p.repo, branch: syNewBranch(), token: p.token, code: p.code, join: mode, joined: false, cards: 1, seen: {}, dev: {}, it: {}, lastSync: 0, lastAttempt: 0, lastError: null, skew: 0, tokenAt: Date.now() };
   syKey = p.key; syTouch(true); syFp = syFingerprint(); sySave(); for (const k in syPend) delete syPend[k]; syScreen();
   const ok = await syNow(false); syRefresh(ok ? SYT.first : ""); }
 function syShowCode() { if (!SY) return; const code = SY.code;

@@ -158,7 +158,7 @@ async def main():
         ok('no Czech on the sync screen', not re.search('[ěščřžůťďň]', await E(A, 'document.body.innerText')))
         # progress on A before sync
         await E(A, f"""(()=>{{const S=__game.S;S.won=10000;S.cases[{json.dumps(cs0)}]={{closed:true}};S.souvenirs.push('sv-test');S.repairs[{json.dumps(ids['rp'][0])}]=true;
-          S.skills[{json.dumps(sk0)}]={{r:5,w:2,s:1,weak:false}};S.n=7;S.rv={{[{json.dumps(sk0)}]:{{b:2,d:'2030-01-01'}}}};S.mh={{c:{{'0001:r':[100,3,250,2,0]}}}};
+          S.skills[{json.dumps(sk0)}]={{r:5,w:2,s:1,weak:false}};S.n=7;S.rv={{[{json.dumps(sk0)}]:{{b:2,d:'2030-01-01'}}}};S.mh={{c:{{'0001:r':['2026-12-23',3,250,2,0]}}}};
           S.best[{json.dumps(ch0)}]=40;S.theme='dark';{SAVE}}})()""")
         # errors while setting up
         await open_sync(A); await A.click('#sy-setup'); await A.fill('#sy-tok', 'github_pat_' + 'x' * 30); await A.click('#sy-go')
@@ -186,28 +186,33 @@ async def main():
         await B.wait_for_selector('#sy-err:not([hidden])'); ok('wrong code refused', 'match' in await B.inner_text('#sy-err'))
         await B.fill('#sy-code', ' '.join(w[:4] for w in code.split()).upper()); await B.click('#sy-codego'); await wait(B, '__sync.SY&&__sync.SY.joined')
         sb = await state(B)
-        ok('B took A’s progress', sb['w'] == 10000 and sb['cases'] == [cs0] and sb['mh'].get('0001:r') == [100, 3, 250, 2, 0] and sb['rv'].get(sk0) == {'b': 2, 'd': '2030-01-01'}, sb)
+        ok('B took A’s progress', sb['w'] == 10000 and sb['cases'] == [cs0] and sb['mh'].get('0001:r') == ['2026-12-23', 3, 250, 2, 0] and sb['rv'].get(sk0) == {'b': 2, 'd': '2030-01-01'}, sb)
         ok('B: skills, souvenir, repair, best', sb['sk'].get(sk0) == {'r': 5, 'w': 2, 's': 1, 'weak': False} and 'sv-test' in sb['sv'] and sb['rp'] == [ids['rp'][0]] and sb['best'].get(ch0) == 40, sb['sk'])
         ok('B keeps its own look', sb['theme'] != 'dark', sb['theme'])
         await nosideways(B, 'after join')
 
         # concurrent: A earns 1000; B earns 500 and spends 3000; both rate the same Mnemo card, B later; skill answers on both
-        await E(A, f"(()=>{{const S=__game.S;S.won+=1000;S.mh.c['0001:r']=[200,5,250,3,0];S.skills[{json.dumps(sk0)}].r+=1;S.n+=1;{SAVE}}})()")
+        await E(A, f"(()=>{{const S=__game.S;S.won+=1000;S.mh.c['0001:r']=['2027-01-20',5,250,3,0];S.skills[{json.dumps(sk0)}].r+=1;S.n+=1;{SAVE}}})()")
         await asyncio.sleep(2.5)   # GitHub's clock (skew) is known to about a second: changes closer than that may go either way
-        await E(B, f"""(()=>{{const S=__game.S;S.won+=500;S.won-=3000;S.mh.c['0001:r']=[150,1,230,0,1];S.skills[{json.dumps(sk0)}].w+=1;S.n+=1;
+        await E(B, f"""(()=>{{const S=__game.S;S.won+=500;S.won-=3000;S.mh.c['0001:r']=['2026-12-24',1,230,0,1];S.skills[{json.dumps(sk0)}].w+=1;S.n+=1;
           S.cards={{[{json.dumps(ch0)}]:{{b:{{[{json.dumps(card0)}]:2}},t:{{[{json.dumps(card0)}]:1}},r:1}}}};{SAVE}}})()""")
         for p in (A, B, A): ok(f'{p.name}: sync ok', await sync(p))
         sa, sb = await state(A), await state(B)
         ok('budget summed (10000+1000+500-3000 = 8500) on both', sa['w'] == sb['w'] == 8500, (sa['w'], sb['w']))
         ok('answers summed (7+1+1)', sa['n'] == sb['n'] == 9, (sa['n'], sb['n']))
         ok('skill right/wrong summed', sa['sk'][sk0]['r'] == 6 and sa['sk'][sk0]['w'] == 3 and sb['sk'][sk0] == sa['sk'][sk0], sa['sk'][sk0])
-        ok('Mnemo card rated later on B wins on both', sa['mh']['0001:r'] == sb['mh']['0001:r'] == [150, 1, 230, 0, 1], sa['mh'])
+        ok('Mnemo card rated later on B wins on both', sa['mh']['0001:r'] == sb['mh']['0001:r'] == ['2026-12-24', 1, 230, 0, 1], sa['mh'])
         ok('flashcard box from B on A', sa['cards'].get(ch0 + '|' + card0) == 2, sa['cards'])
         n = G.uploads()
         for p in (A, B, A, B): await sync(p)
         sa2 = await state(A)
         ok('sync again: nothing changes', sa2['w'] == 8500 and sa2['mh'] == sa['mh'])
         ok('sync again: nothing uploaded', G.uploads() == n, (n, G.uploads()))
+        # up to 2.16 cards from other devices were refused although their upload was marked as read: after the update B reads all once more
+        await B.goto(url.rsplit('/', 1)[0] + '/manifest.webmanifest')   # the game is closed while its saved data is turned back to that state
+        await E(B, "(()=>{const S=JSON.parse(localStorage.getItem('gamgol-save')),c=JSON.parse(localStorage.getItem('gamgol-sync'));delete S.mh.c['0001:r'];delete c.it['m:0001:r'];delete c.cards;localStorage.setItem('gamgol-save',JSON.stringify(S));localStorage.setItem('gamgol-sync',JSON.stringify(c))})()")
+        await B.goto(url); await wait(B, "window.__game&&!!__game.S.mh&&!!__game.S.mh.c['0001:r']", 20000)
+        ok('B gets the card refused before the update by itself', (await state(B))['mh'].get('0001:r') == ['2026-12-24', 1, 230, 0, 1], (await state(B))['mh'])
 
         # weak skill on B (sent back for another look), fixed later on A
         await E(B, f"(()=>{{const S=__game.S;const k=S.skills[{json.dumps(sk1)}]||(S.skills[{json.dumps(sk1)}]={{r:0,w:0,s:0,weak:false}});k.w++;k.weak=true;k.s=0;S.reopen.push({{skill:{json.dumps(sk1)},at:S.n}});{SAVE}}})()")
@@ -241,7 +246,7 @@ async def main():
         await sync(A); ok('A unchanged by C', (await state(A))['w'] == 8500)
         # D with its own progress: "Add this device’s progress"
         D = await device(b, url, 'D')
-        await E(D, f"(()=>{{const S=__game.S;S.won=400;S.cases[{json.dumps(ids['cs'][2][0])}]={{closed:true}};S.mh={{c:{{'0002:p':[1,1,250,1,0]}}}};{SAVE}}})()")
+        await E(D, f"(()=>{{const S=__game.S;S.won=400;S.cases[{json.dumps(ids['cs'][2][0])}]={{closed:true}};S.mh={{c:{{'0002:p':['2026-11-18',1,250,1,0]}}}};{SAVE}}})()")
         await join(D, TOK[2], code, 'add')
         for p in (A, B, C, D): await sync(p)
         al = [await state(p) for p in (A, B, C, D)]

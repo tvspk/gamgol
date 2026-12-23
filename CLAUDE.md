@@ -40,6 +40,7 @@ Uživateli odpovídej **česky**. Uživatel není programátor: kroky na GitHubu
 - **Nové pole v `S`** = rozhodni pravidlo a doplň ho do `syCount`/`sySetCount`, `sySets`/`syUnion` nebo
   `syItems`/`syNorm`/`syPut`. Stav a `localStorage['gamgol-sync']` se ukládají vždy spolu (`syPersist`).
   Formát ve schránce má `v:1`; při nekompatibilní změně ho zvyš.
+  Nové pole doplň i do `cleanState` (`web/src/engine.js`), jinak se při příštím startu zahodí.
 - „Erase all progress“ a načtení přenosového kódu se zapnutou synchronizací ji v tom zařízení vypnou (jinak by se smazání
   odečetlo / kód přepsal všechna zařízení). Při znovuzapnutí se zařízení zeptá „Převzít / Přičíst“.
 - Testy: `python3 web/tools/test_sync.py` (napodobený GitHub, 4 zařízení), `python3 web/tools/test_qr.py` (falešná

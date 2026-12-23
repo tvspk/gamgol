@@ -126,3 +126,6 @@ Karta „Continue“ (`cont` v `home()`, styly `.contcard`) se sestavuje, ale ne
   (převzato z Moonlight Martu 1.27): žádné zbytečné překreslení úvodní obrazovky.
 - APK 2.14 (versionCode 25), 10. 12. 2026: měsíc předtím, než je token synchronizace rok starý, upozornění v okně Sync,
   ⚠ na tlačítku a „Enter a new token“ (`SY.tokenAt`; starší nastavení se počítá od 17. 11. 2026). Další versionCode = 26.
+- APK 2.17 (versionCode 28), 23. 12. 2026: uložený postup i přenosový kód procházejí kontrolou po položkách (`cleanState` v `engine.js`).
+  Karty Mnemo Hooks z jiných zařízení se dosud odmítaly (den opakování je datum, `syNorm` chtěl číslo); opraveno, `SY.cards` po
+  aktualizaci jednou znovu přečte všechna zařízení, takže dorazí i dříve odeslané karty. Další versionCode = 29.
