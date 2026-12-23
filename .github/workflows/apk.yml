@@ -1,6 +1,8 @@
 # On every push to main: checks, web for GitHub Pages up to date, build of the APK.
 # When android/verze.txt holds a new version, release v<versionName> with gamgol.apk is created (installs over the
 # previous app, progress stays). Released only when signed with the original key from Secrets (certificate 5013f733…).
+# Two separate jobs, each on a clean machine: "tests" install third-party packages, so they get neither the signing key nor
+# write access; "apk" signs and releases, starts only after the tests passed and never installs the test packages. Keep them apart.
 name: APK
 
 on:
@@ -9,17 +11,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: apk
   cancel-in-progress: false
 
 jobs:
-  build:
+  tests:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: No keys, passwords, tokens, transfer codes or e-mail addresses in the repository
         run: |
@@ -27,11 +31,6 @@ jobs:
           if git grep -Il 'github_pat_[A-Za-z0-9_]\{30\}' -- . ':!web/tools/test_*' ; then echo "::error::A token must not be in the repository."; exit 1; fi
           if git grep -IlE 'GG[01]\.[A-Za-z0-9_-]{60}' -- . ; then echo "::error::A transfer code must not be in the repository."; exit 1; fi
           if git grep -IlE '[A-Za-z0-9._%+-]+@(gmail|seznam|email|outlook|icloud)\.' -- . ; then echo "::error::An e-mail address must not be in the repository."; exit 1; fi
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
 
       - name: The web version (index.html, sw.js) is made from the sources
         run: |
@@ -44,13 +43,31 @@ jobs:
 
       - name: Test tools (Playwright with Chromium)
         run: |
-          python3 -m pip install -q playwright==1.63.0 cryptography
+          python3 -m pip install -q playwright==1.63.0 cryptography==51.0.1
           python3 -m playwright install --with-deps chromium
 
       - name: Tests (game, sync between devices)
         run: |
           for t in t1 t2 t3 tc; do python3 -u web/tools/$t.py; done
           python3 -u web/tools/test_sync.py
+
+  apk:
+    needs: tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # only for the release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: web/gamgol.html for the APK (made from the sources)
+        run: sh web/build.sh
 
       - name: Build the APK
         env:
